@@ -1,6 +1,6 @@
 "use client";
 
-import { type Dispatch, type FormEvent, type ReactNode, type SetStateAction, useMemo, useState } from "react";
+import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -127,7 +127,7 @@ const resultMeta: Record<string, { label: string; description: string }> = {
 export function SocialContentGenerator() {
   const [form, setForm] = useState<GeneratorForm>(initialForm);
   const [content, setContent] = useState<GeneratedContent | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading] = useState(false);
   const [copiedSection, setCopiedSection] = useState("");
   const [sessionMemory, setSessionMemory] = useState<SessionMemory>({
     hooks: [],
@@ -138,6 +138,12 @@ export function SocialContentGenerator() {
 
   const canSubmit = Object.values(form).every((value) => value.trim().length > 0) && !isLoading;
   const inputSpecificity = Object.values(form).filter((value) => value.trim().split(/\s+/).length >= 4).length;
+
+  function updateField<Key extends keyof GeneratorForm>(key: Key, value: GeneratorForm[Key]) {
+    setForm((current) => ({ ...current, [key]: value }));
+    setContent(null);
+    setCopiedSection("");
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -192,15 +198,15 @@ export function SocialContentGenerator() {
 
           <form className="space-y-5 rounded-[1.7rem] border border-slate-100 bg-slate-50/70 p-3 sm:p-4" onSubmit={handleSubmit}>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Nicchia / settore" value={form.niche} placeholder="Es. prodotti digitali, estetica, fitness, consulenza..." onChange={(value) => setFormField(setForm, "niche", value)} />
-              <Field label="Prodotto, servizio o idea" value={form.offer} placeholder="Es. generatore contenuti social, trattamento viso, corso online..." onChange={(value) => setFormField(setForm, "offer", value)} />
+              <Field label="Nicchia / settore" value={form.niche} placeholder="Es. prodotti digitali, estetica, fitness, consulenza..." onChange={(value) => updateField("niche", value)} />
+              <Field label="Prodotto, servizio o idea" value={form.offer} placeholder="Es. generatore contenuti social, trattamento viso, corso online..." onChange={(value) => updateField("offer", value)} />
             </div>
 
             <Textarea
               label="Pubblico target"
               placeholder="Es. freelance e creator che vendono online ma non hanno un piano editoriale chiaro"
               value={form.audience}
-              onChange={(event) => setFormField(setForm, "audience", event.target.value)}
+              onChange={(event) => updateField("audience", event.target.value)}
             />
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -208,13 +214,13 @@ export function SocialContentGenerator() {
                 label="Problema principale del pubblico"
                 placeholder="Es. non sa cosa pubblicare e perde tempo ogni giorno davanti al calendario vuoto"
                 value={form.problem}
-                onChange={(event) => setFormField(setForm, "problem", event.target.value)}
+                onChange={(event) => updateField("problem", event.target.value)}
               />
               <Textarea
                 label="Risultato desiderato"
                 placeholder="Es. creare contenuti velocemente, sentirsi più sicuro e pubblicare con costanza"
                 value={form.desiredResult}
-                onChange={(event) => setFormField(setForm, "desiredResult", event.target.value)}
+                onChange={(event) => updateField("desiredResult", event.target.value)}
               />
             </div>
 
@@ -234,7 +240,7 @@ export function SocialContentGenerator() {
                       key={platform}
                       type="button"
                       aria-pressed={selected}
-                      onClick={() => setFormField(setForm, "platform", platform)}
+                      onClick={() => updateField("platform", platform)}
                     >
                       <span className="flex items-center gap-3">
                         <PlatformIcon platform={platform} />
@@ -255,13 +261,13 @@ export function SocialContentGenerator() {
             </fieldset>
 
             <div className="grid gap-3 sm:grid-cols-3">
-              <Select label="Obiettivo" value={form.goal} onChange={(event) => setFormField(setForm, "goal", event.target.value as Goal)}>
+              <Select label="Obiettivo" value={form.goal} onChange={(event) => updateField("goal", event.target.value as Goal)}>
                 {goals.map((goal) => <option key={goal} value={goal}>{goal}</option>)}
               </Select>
-              <Select label="Tono" value={form.tone} onChange={(event) => setFormField(setForm, "tone", event.target.value as Tone)}>
+              <Select label="Tono" value={form.tone} onChange={(event) => updateField("tone", event.target.value as Tone)}>
                 {tones.map((tone) => <option key={tone} value={tone}>{tone}</option>)}
               </Select>
-              <Select label="Tipo contenuto" value={form.contentType} onChange={(event) => setFormField(setForm, "contentType", event.target.value as ContentType)}>
+              <Select label="Tipo contenuto" value={form.contentType} onChange={(event) => updateField("contentType", event.target.value as ContentType)}>
                 {contentTypes.map((type) => <option key={type} value={type}>{type}</option>)}
               </Select>
             </div>
@@ -517,14 +523,6 @@ function Spinner({ size = "normal" }: { size?: "normal" | "large" }) {
       aria-hidden="true"
     />
   );
-}
-
-function setFormField<Key extends keyof GeneratorForm>(
-  setForm: Dispatch<SetStateAction<GeneratorForm>>,
-  key: Key,
-  value: GeneratorForm[Key]
-) {
-  setForm((current) => ({ ...current, [key]: value }));
 }
 
 function generateLocalContent(form: GeneratorForm, memory?: SessionMemory): GeneratedContent {
