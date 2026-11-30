@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { buildReelScript } from "@/lib/reel-script";
 
 type Platform = "Instagram" | "TikTok" | "Facebook" | "YouTube Shorts" | "LinkedIn";
 type Goal = "vendere" | "ottenere contatti" | "aumentare engagement" | "educare" | "creare fiducia";
@@ -531,7 +532,7 @@ function generateLocalContent(form: GeneratorForm, memory?: SessionMemory): Gene
     hooks: buildHooks(data),
     captions: buildCaptions(data),
     ctas: buildCtas(data),
-    reel: buildReel(data),
+    reel: buildReelScript(data),
     carousel: buildCarousel(data),
     ideas: buildIdeas(data),
     angles: buildAngles(data),
@@ -681,44 +682,6 @@ function buildCtas(d: ReturnType<typeof normalizeForm>) {
   return rotate(ctas, seedFrom(d)).slice(0, 5);
 }
 
-function buildReel(d: ReturnType<typeof normalizeForm>) {
-  const s = d.strategy;
-
-  return {
-    duration: d.platform === "LinkedIn" ? "35-50 secondi" : "18-28 secondi",
-    scenes: [
-      {
-        time: "0-2 secondi",
-        scene: "Apertura con problema riconoscibile",
-        screenText: "Non è solo questione di volontà",
-        voiceover: `${d.opener} Il blocco spesso nasce quando il percorso sembra più complicato del risultato che vuoi ottenere.`,
-        visual: "Primo piano o schermata con troppe opzioni aperte: rende visiva la confusione, senza ripetere l'input alla lettera."
-      },
-      {
-        time: "2-5 secondi",
-        scene: "Conseguenza concreta",
-        screenText: "Troppi tentativi, poca direzione",
-        voiceover: `Quando ${s.audienceView} prova a risolvere tutto insieme, il rischio è fermarsi prima di vedere un progresso stabile.`,
-        visual: `Mostra una checklist incompleta, un calendario vuoto o un prima/dopo concettuale legato a ${d.naturalNiche}.`
-      },
-      {
-        time: "5-8 secondi",
-        scene: "Cambio di prospettiva",
-        screenText: "Prima semplifica, poi accelera",
-        voiceover: "Invece di aggiungere pressione, funziona meglio ridurre l'attrito: meno passaggi confusi, più continuità, una scelta concreta alla volta.",
-        visual: "Taglio veloce con tre parole chiave: chiarezza, primo passo, continuità."
-      },
-      {
-        time: "Finale",
-        scene: "CTA coerente con l'obiettivo",
-        screenText: `${capitalize(s.desire)} senza complicarti tutto`,
-        voiceover: `${capitalize(d.naturalOffer)}: dare una struttura più semplice per avvicinarsi al risultato senza inseguire soluzioni casuali.`,
-        visual: `Schermata finale pulita con CTA grande, promessa realistica e riferimento visivo a ${d.platform}.`
-      }
-    ]
-  };
-}
-
 function buildCarousel(d: ReturnType<typeof normalizeForm>) {
   const s = d.strategy;
 
@@ -824,15 +787,7 @@ function applyQualityControl(content: GeneratedContent, d: ReturnType<typeof nor
       text: avoidMechanicalPhrasing(caption.text, d, index)
     })),
     ctas: content.ctas.map((text, index) => avoidMechanicalPhrasing(text, d, index)),
-    reel: {
-      ...content.reel,
-      scenes: content.reel.scenes.map((scene, index) => ({
-        ...scene,
-        screenText: avoidMechanicalPhrasing(scene.screenText, d, index),
-        voiceover: avoidMechanicalPhrasing(scene.voiceover, d, index),
-        visual: avoidMechanicalPhrasing(scene.visual, d, index)
-      }))
-    },
+    reel: content.reel,
     carousel: content.carousel.map((slide, index) => ({
       ...slide,
       title: avoidMechanicalPhrasing(slide.title, d, index),
