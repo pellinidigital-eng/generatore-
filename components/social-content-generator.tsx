@@ -6,6 +6,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { buildReelScript } from "@/lib/reel-script";
+import { buildSocialCopy } from "@/lib/social-copy";
 
 type Platform = "Instagram" | "TikTok" | "Facebook" | "YouTube Shorts" | "LinkedIn";
 type Goal = "vendere" | "ottenere contatti" | "aumentare engagement" | "educare" | "creare fiducia";
@@ -41,8 +42,6 @@ type GeneratedContent = {
 
 type SessionMemory = {
   hooks: string[];
-  ctas: string[];
-  structures: string[];
   generation: number;
 };
 
@@ -132,8 +131,6 @@ export function SocialContentGenerator() {
   const [copiedSection, setCopiedSection] = useState("");
   const [sessionMemory, setSessionMemory] = useState<SessionMemory>({
     hooks: [],
-    ctas: [],
-    structures: [],
     generation: 0
   });
 
@@ -530,8 +527,7 @@ function generateLocalContent(form: GeneratorForm, memory?: SessionMemory): Gene
   const data = normalizeForm(form);
   const content = {
     hooks: buildHooks(data),
-    captions: buildCaptions(data),
-    ctas: buildCtas(data),
+    ...buildSocialCopy(data),
     reel: buildReelScript(data),
     carousel: buildCarousel(data),
     ideas: buildIdeas(data),
@@ -589,97 +585,6 @@ function buildHooks(d: ReturnType<typeof normalizeForm>) {
   ];
 
   return hooks.map((hook) => adaptHookForPlatform(polishSentence(hook), d));
-}
-
-function buildCaptions(d: ReturnType<typeof normalizeForm>) {
-  const s = d.strategy;
-  const captions = [
-    {
-      title: "Storytelling breve",
-      text: `${s.storyOpening}
-
-All'inizio sembra un dettaglio piccolo. Poi diventa il motivo per cui si rimanda, si cambia idea o si riparte sempre da capo. Non succede perché le persone non tengono davvero al risultato: spesso succede perché il percorso sembra troppo pieno di passaggi, dubbi e decisioni da prendere.
-
-La svolta arriva quando smetti di cercare la soluzione perfetta e inizi da una cosa più semplice: capire qual è il primo passo sostenibile. ${d.naturalOffer} ha senso proprio qui, perché aiuta a dare ordine, direzione e meno peso mentale.
-
-Il beneficio non è solo pratico. È sentirsi più lucidi, più guidati e meno soli davanti alla scelta successiva.
-
-${captionCta(d, 0)}`
-    },
-    {
-      title: "Problema / soluzione",
-      text: `Il blocco più grande non è sempre la mancanza di voglia. Spesso è il fatto che ogni tentativo richiede troppa energia, troppe scelte e troppa improvvisazione.
-
-Quando una persona vive ${d.naturalProblem}, tende a cercare una risposta veloce. Ma una risposta veloce, se non è semplice da mantenere, dopo poco diventa un'altra cosa iniziata e lasciata lì.
-
-La soluzione più utile è ridurre l'attrito: meno confusione, passaggi più chiari, un obiettivo realistico alla volta. In questo modo ${d.naturalOffer} non viene percepito come l'ennesima promessa, ma come un supporto concreto per avvicinarsi a ${d.naturalResult}.
-
-Il punto non è fare tutto subito. È iniziare meglio.
-
-${captionCta(d, 1)}`
-    },
-    {
-      title: "Educativa",
-      text: `C'è una falsa credenza molto comune: pensare che per cambiare serva rivoluzionare tutto.
-
-In realtà, nella maggior parte dei casi, le persone non hanno bisogno di aggiungere pressione. Hanno bisogno di capire cosa togliere, cosa semplificare e quale scelta fare per prima. È qui che un contenuto diventa davvero utile: non ripete il problema, lo rende più chiaro.
-
-Se il messaggio mostra un errore concreto, una nuova prospettiva e un passo semplice, diventa molto più credibile. ${d.naturalOffer} può essere presentato come una guida pratica, non come una bacchetta magica.
-
-La promessa più forte è anche la più realistica: rendere il percorso meno confuso e più facile da seguire.
-
-${captionCta(d, 2)}`
-    },
-    {
-      title: "Vendita soft",
-      text: `Prima di acquistare, prenotare o chiedere informazioni, una persona deve sentirsi capita.
-
-Non basta dire che un servizio è utile. Bisogna far vedere perché può essere utile proprio nel momento in cui la persona si sente bloccata, confusa o stanca di tentativi poco chiari.
-
-Per questo ${d.naturalOffer} va raccontato partendo dall'esperienza reale, non dalla lista di caratteristiche. Mostra il prima: troppe opzioni, poca direzione, risultati che sembrano lontani. Poi mostra il dopo: un percorso più ordinato, una decisione più semplice, un passo concreto da fare.
-
-Vendere in modo naturale significa far pensare: "ok, questa cosa potrebbe aiutarmi davvero".
-
-${captionCta(d, 3)}`
-    },
-    {
-      title: "Diretta e persuasiva",
-      text: `Se una persona continua a rimandare, non serve farla sentire in colpa.
-
-Serve darle una strada più semplice da seguire.
-
-Il problema, spesso, è che il percorso viene percepito come troppo grande: troppe cose da capire, troppe decisioni, troppi contenuti o soluzioni che promettono tanto ma non aiutano a partire davvero.
-
-Qui la comunicazione deve essere chiara: non promettere miracoli, mostra un passo concreto. ${d.naturalOffer} diventa più interessante quando viene raccontato come un modo per togliere confusione e trasformare un desiderio generico in un'azione più precisa.
-
-Se vuoi che le persone si fidino, non parlare solo del risultato finale. Fai vedere perché il prossimo passo è più semplice di quanto pensano.
-
-${captionCta(d, 4)}`
-    }
-  ];
-
-  return rotate(captions, seedFrom(d)).map((caption) => ({
-    title: caption.title,
-    text: polishSentence(caption.text)
-  }));
-}
-
-function buildCtas(d: ReturnType<typeof normalizeForm>) {
-  const s = d.strategy;
-  const ctas = [
-    `Scrivimi "${keyword(d)}" se vuoi trasformare questa situazione in un percorso più chiaro e sostenibile.`,
-    `Salva questo contenuto se ti serve una traccia meno generica per parlare a chi è fermo tra dubbi, tentativi e troppe opzioni.`,
-    `Commenta con l'ostacolo che vedi più spesso: ti rispondo con un'idea di contenuto da usare su ${d.platform}.`,
-    `Se vuoi comunicare la tua proposta senza sembrare uguale a tutti, parti da questo cambio di prospettiva.`,
-    `Condividilo con chi continua a provare soluzioni diverse ma non ha ancora trovato una direzione semplice da seguire.`,
-    `Vuoi rendere più credibile la tua proposta? Parti da ${s.commonMistakeLower} e mostra un'alternativa concreta.`,
-    `Mandami un messaggio se vuoi trasformare la tua proposta in un contenuto più ${d.tone}, utile e meno promozionale.`,
-    `Salva questa traccia: ti aiuta a parlare del desiderio finale senza ripetere sempre le stesse parole.`,
-    `Usala per il tuo prossimo ${d.contentType}: prima mostra il blocco, poi la nuova prospettiva, poi la CTA.`,
-    `Se questa lettura ti sembra familiare, il prossimo passo è rendere il messaggio più specifico per ${s.audienceView}.`
-  ];
-
-  return rotate(ctas, seedFrom(d)).slice(0, 5);
 }
 
 function buildCarousel(d: ReturnType<typeof normalizeForm>) {
@@ -782,11 +687,8 @@ function buildMistakes(d: ReturnType<typeof normalizeForm>) {
 function applyQualityControl(content: GeneratedContent, d: ReturnType<typeof normalizeForm>): GeneratedContent {
   return {
     hooks: content.hooks.map((text, index) => avoidMechanicalPhrasing(text, d, index)),
-    captions: content.captions.map((caption, index) => ({
-      title: avoidMechanicalPhrasing(caption.title, d, index),
-      text: avoidMechanicalPhrasing(caption.text, d, index)
-    })),
-    ctas: content.ctas.map((text, index) => avoidMechanicalPhrasing(text, d, index)),
+    captions: content.captions,
+    ctas: content.ctas,
     reel: content.reel,
     carousel: content.carousel.map((slide, index) => ({
       ...slide,
@@ -808,30 +710,17 @@ function diversifyContent(content: GeneratedContent, d: ReturnType<typeof normal
 
   const generationSeed = seedFrom(d) + memory.generation * 17;
   const usedHooks = [...memory.hooks];
-  const usedCtas = [...memory.ctas];
   const hooks = content.hooks.map((hook, index) => {
     const replacement = getDiverseText(hook, usedHooks, expandedHookLibrary(d), generationSeed + index);
     usedHooks.push(replacement);
     return replacement;
   });
-  const ctas = content.ctas.map((cta, index) => {
-    const replacement = getDiverseText(cta, usedCtas, expandedCtaLibrary(d), generationSeed + index * 3);
-    usedCtas.push(replacement);
-    return replacement;
-  });
-  const captions = content.captions.map((caption, index) => ({
-    ...caption,
-    title: getDiverseText(caption.title, memory.structures, expandedCaptionAngles(), generationSeed + index)
-  }));
-
-  return { ...content, hooks, ctas, captions };
+  return { ...content, hooks };
 }
 
 function updateSessionMemory(memory: SessionMemory, content: GeneratedContent): SessionMemory {
   return {
     hooks: [...memory.hooks, ...content.hooks].slice(-80),
-    ctas: [...memory.ctas, ...content.ctas].slice(-80),
-    structures: [...memory.structures, ...content.captions.map((caption) => caption.title)].slice(-50),
     generation: memory.generation + 1
   };
 }
@@ -862,23 +751,6 @@ function buildCopyText(content: GeneratedContent) {
   const all = [intro, hooks, captions, ctas, reel, carousel, ideas, angles, mistakes].join("\n\n---\n\n");
 
   return { all, hooks, captions, ctas, reel, carousel, ideas, angles, mistakes };
-}
-
-function captionCta(d: ReturnType<typeof normalizeForm>, index: number) {
-  const ctas = [
-    `Scrivimi "${keyword(d)}" se vuoi capire qual è il primo passo più semplice da fare.`,
-    `Salva questo post: può tornarti utile quando senti di complicare troppo il percorso.`,
-    `Commenta con l'ostacolo che ti blocca più spesso: potrei trasformarlo in un esempio pratico.`,
-    `Se vuoi più chiarezza, inizia da una scelta piccola ma fatta bene.`,
-    `Condividilo con una persona che continua a ripartire da capo.`,
-    `Mandami il tuo caso e ti aiuto a renderlo più chiaro e comunicabile.`,
-    `Prova questa struttura nel tuo prossimo ${d.contentType} e osserva quali risposte ricevi.`,
-    `Scrivi quale parte ti pesa di più: iniziare, scegliere o restare costante.`,
-    `Salva la caption se vuoi costruire contenuti più utili e meno improvvisati.`,
-    `Usa questa traccia per raccontare la tua proposta senza sembrare generico.`
-  ];
-
-  return ctas[index % ctas.length];
 }
 
 function rotate<T>(items: T[], seed: number) {
@@ -1202,52 +1074,6 @@ function expandedHookLibrary(d: ReturnType<typeof normalizeForm>) {
   });
 }
 
-function expandedCtaLibrary(d: ReturnType<typeof normalizeForm>) {
-  const verbs = [
-    "Salva questa traccia",
-    "Scrivimi una parola chiave",
-    "Prova questa struttura",
-    "Commenta con il dubbio principale",
-    "Usala come base per il prossimo contenuto",
-    "Condividila con chi deve fare chiarezza",
-    "Parti da questo schema",
-    "Adattala al tuo brand",
-    "Trasformala in un reel breve",
-    "Rileggila prima di pubblicare"
-  ];
-  const endings = [
-    "e rendi più semplice il prossimo passo.",
-    "per evitare di ripartire sempre da zero.",
-    "se vuoi una comunicazione più chiara e meno improvvisata.",
-    "prima di presentare la tua proposta.",
-    "e personalizzala con esempi reali.",
-    "quando vuoi creare contenuti più ordinati.",
-    "senza promettere risultati automatici.",
-    "per costruire fiducia prima della vendita.",
-    `con un linguaggio adatto a ${d.platform}.`,
-    "e scegli una sola azione finale."
-  ];
-
-  return Array.from({ length: 150 }, (_, index) => `${verbs[index % verbs.length]} ${endings[Math.floor(index / verbs.length) % endings.length]}`);
-}
-
-function expandedCaptionAngles() {
-  const base = [
-    "Storytelling pratico",
-    "Problema nascosto",
-    "Errore comune",
-    "Mito da sfatare",
-    "Vendita soft",
-    "Educativa operativa",
-    "Prima e dopo mentale",
-    "Obiezione frequente",
-    "Metodo guidato",
-    "Confronto tra approcci"
-  ];
-
-  return Array.from({ length: 120 }, (_, index) => `${base[index % base.length]} ${Math.floor(index / base.length) + 1}`);
-}
-
 function textSimilarity(a: string, b: string) {
   const left = tokenSet(a);
   const right = tokenSet(b);
@@ -1287,10 +1113,6 @@ function toneOpener(tone: Tone) {
   };
 
   return map[tone];
-}
-
-function clean(value: string) {
-  return value.trim().replace(/\s+/g, " ");
 }
 
 function capitalize(value: string) {
