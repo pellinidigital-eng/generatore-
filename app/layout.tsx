@@ -1,20 +1,11 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"]
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"]
-});
-
 export const metadata: Metadata = {
-  title: "Generatore Contenuti Social PRO",
-  description: "Genera hook, caption, caroselli e CTA social con AI."
+  title: "Generatore Contenuti Social PRO | PelliniDigital",
+  description: "Crea hook, caption, caroselli e CTA per i social partendo dal tuo pubblico, obiettivo e tono di voce."
 };
 
 export default function RootLayout({
@@ -24,7 +15,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="it">
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+      <body className={`${GeistSans.variable} ${GeistMono.variable} antialiased`}>
         {children}
       </body>
     </html>
