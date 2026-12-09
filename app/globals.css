@@ -35,3 +35,9 @@ select {
   background: #111827;
   color: #ffffff;
 }
+
+/* Segnaposto lunghi: mai troncati a meta parola su telefono. */
+input,
+textarea {
+  text-overflow: ellipsis;
+}

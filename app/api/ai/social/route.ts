@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ACCESS_COOKIE_NAME, aiBudgetForCookie, consumeAllowance } from "@/lib/protected-access";
+import { ACCESS_COOKIE_NAME, aiBudgetForCookie, aiWalletForCookie, consumeAllowance } from "@/lib/protected-access";
 import { checkRateLimit, clientKey } from "@/lib/rate-limit";
 import { loadAiConfig } from "@/lib/ai/config";
 import { createOpenAiProvider } from "@/lib/ai/providers";
@@ -39,9 +39,14 @@ function parseForm(body: unknown): { form: GeneratorForm; generation: number } |
   };
 }
 
-export async function GET() {
-  // Dice solo se la rielaborazione AI e attiva: nessun dato sensibile. L'accesso e verificato dal middleware.
-  return NextResponse.json({ enabled: loadAiConfig().enabled }, { headers: NO_STORE });
+const KIND = "social_polish";
+const cookieOf = (request: Request) => request.headers.get("cookie")?.split(/;\s*/u).find((part) => part.startsWith(`${ACCESS_COOKIE_NAME}=`))?.slice(ACCESS_COOKIE_NAME.length + 1) ?? "";
+
+export async function GET(request: Request) {
+  // Dice se la rielaborazione AI e attiva e quanti crediti ha il cliente. L'accesso e verificato dal middleware.
+  if (!loadAiConfig().enabled) return NextResponse.json({ enabled: false, credits: null }, { headers: NO_STORE });
+  const credits = await aiWalletForCookie(cookieOf(request), KIND);
+  return NextResponse.json({ enabled: true, credits }, { headers: NO_STORE });
 }
 
 export async function POST(request: Request) {
@@ -54,7 +59,7 @@ export async function POST(request: Request) {
   const burst = checkRateLimit(`social-ai:${clientKey(request)}`, 4, 60_000);
   if (!burst.allowed) return NextResponse.json({ error: "Troppe richieste. Riprova tra poco." }, { status: 429, headers: { ...NO_STORE, "Retry-After": String(burst.retryAfterSeconds) } });
 
-  const cookie = request.headers.get("cookie")?.split(/;\s*/u).find((part) => part.startsWith(`${ACCESS_COOKIE_NAME}=`))?.slice(ACCESS_COOKIE_NAME.length + 1) ?? "";
+  const cookie = cookieOf(request);
   const allowance = await consumeAllowance(cookie, "ai", 4, 60);
   if (allowance.state === "limited") return NextResponse.json({ error: "Troppe richieste. Riprova tra poco." }, { status: 429, headers: { ...NO_STORE, "Retry-After": String(allowance.retryAfter) } });
   if (allowance.state === "denied") return NextResponse.json({ error: "Accesso non valido." }, { status: 401, headers: NO_STORE });
@@ -73,7 +78,7 @@ export async function POST(request: Request) {
   }
   if (!parsed) return NextResponse.json({ error: "Dati non validi." }, { status: 400, headers: NO_STORE });
 
-  const session = await aiBudgetForCookie(cookie);
+  const session = await aiBudgetForCookie(cookie, KIND);
   const provider = config.apiKey ? createOpenAiProvider(config.apiKey) : null;
   const result = await runSocialAi({ ...parsed, config, provider, budget: session.state === "ok" ? session.budget : null });
 

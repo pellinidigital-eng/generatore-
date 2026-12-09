@@ -81,6 +81,7 @@ export function SocialContentGenerator() {
   });
 
   const [aiAvailable, setAiAvailable] = useState(false);
+  const [aiCredits, setAiCredits] = useState<{ balance: number; cost: number; buyUrl: string } | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [source, setSource] = useState<{ kind: "local" | "ai" | "fallback"; note: string }>({ kind: "local", note: "" });
 
@@ -88,7 +89,11 @@ export function SocialContentGenerator() {
     let alive = true;
     fetch("/api/ai/social", { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
-      .then((data) => { if (alive && data?.enabled === true) setAiAvailable(true); })
+      .then((data) => {
+        if (!alive || data?.enabled !== true) return;
+        setAiAvailable(true);
+        setAiCredits(parseCredits(data.credits));
+      })
       .catch(() => undefined);
     return () => { alive = false; };
   }, []);
@@ -112,6 +117,7 @@ export function SocialContentGenerator() {
     } catch {
       setSource({ kind: "fallback", note: aiReasonMessage(undefined, 0) });
     } finally {
+      fetch("/api/ai/social", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => setAiCredits(parseCredits(d?.credits))).catch(() => undefined);
       setAiBusy(false);
     }
   }
@@ -171,8 +177,8 @@ export function SocialContentGenerator() {
 
           <form className="space-y-5 rounded-[1.7rem] border border-slate-100 bg-slate-50/70 p-3 sm:p-4" onSubmit={handleSubmit}>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Nicchia / settore" value={form.niche} placeholder="Es. prodotti digitali, estetica, fitness, consulenza..." onChange={(value) => setFormField(setForm, "niche", value)} />
-              <Field label="Prodotto, servizio o idea" value={form.offer} placeholder="Es. generatore contenuti social, trattamento viso, corso online..." onChange={(value) => setFormField(setForm, "offer", value)} />
+              <Field label="Nicchia / settore" value={form.niche} placeholder="Es. estetica, fitness" onChange={(value) => setFormField(setForm, "niche", value)} />
+              <Field label="Prodotto, servizio o idea" value={form.offer} placeholder="Es. corso online" onChange={(value) => setFormField(setForm, "offer", value)} />
             </div>
 
             <Textarea
@@ -268,7 +274,7 @@ export function SocialContentGenerator() {
           </p>
         </section>
 
-        <OutputPanel aiAvailable={aiAvailable} aiBusy={aiBusy} content={content} copiedSection={copiedSection} isLoading={isLoading} onCopy={handleCopy} onImprove={handleImprove} source={source} />
+        <OutputPanel aiAvailable={aiAvailable} aiBusy={aiBusy} aiCredits={aiCredits} content={content} copiedSection={copiedSection} isLoading={isLoading} onCopy={handleCopy} onImprove={handleImprove} source={source} />
       </div>
     </main>
   );
@@ -331,8 +337,17 @@ function Field({ label, onChange, placeholder, value }: { label: string; onChang
   );
 }
 
+function parseCredits(value: unknown) {
+  const c = value as { balance?: unknown; cost?: unknown; buyUrl?: unknown } | null | undefined;
+  return c && Number.isInteger(c.balance) && Number.isInteger(c.cost) ? { balance: Number(c.balance), cost: Number(c.cost), buyUrl: typeof c.buyUrl === "string" ? c.buyUrl : "" } : null;
+}
+
 function aiReasonMessage(reason: unknown, status: number) {
   switch (reason) {
+    case "no_credits":
+      return "Hai esaurito i crediti per le rielaborazioni con AI. Il risultato mostrato è quello del motore locale, che resta sempre disponibile e gratuito.";
+    case "in_progress":
+      return "Una rielaborazione è già in corso. Attendi qualche istante e riprova: il risultato mostrato è quello del motore locale.";
     case "user_daily_calls":
     case "user_daily_budget":
       return "Hai raggiunto il limite giornaliero di rielaborazioni con AI. Il risultato mostrato è quello del motore locale.";
@@ -351,6 +366,7 @@ function aiReasonMessage(reason: unknown, status: number) {
 function OutputPanel({
   aiAvailable,
   aiBusy,
+  aiCredits,
   content,
   copiedSection,
   isLoading,
@@ -360,6 +376,7 @@ function OutputPanel({
 }: {
   aiAvailable: boolean;
   aiBusy: boolean;
+  aiCredits: { balance: number; cost: number; buyUrl: string } | null;
   onImprove: () => void;
   source: { kind: "local" | "ai" | "fallback"; note: string };
   content: GeneratedContent | null;
@@ -403,11 +420,26 @@ function OutputPanel({
             {source.kind === "ai" ? "Rielaborato con AI" : source.kind === "fallback" ? "Motore locale (ripiego)" : "Motore locale"}
           </p>
           {source.note ? <p className="mt-1 text-sm leading-6 text-slate-600">{source.note}</p> : null}
+          {aiAvailable && aiCredits ? (
+            <p className="mt-1 text-sm leading-6 text-slate-600" data-testid="credits-info">
+              {aiCredits.cost > 0 && aiCredits.balance < aiCredits.cost
+                ? "Crediti AI esauriti. Il motore locale resta sempre disponibile e gratuito."
+                : `Rielaborazione AI: ${aiCredits.cost} ${aiCredits.cost === 1 ? "credito" : "crediti"} · Disponibili: ${aiCredits.balance}`}
+            </p>
+          ) : null}
         </div>
         {aiAvailable && source.kind !== "ai" ? (
-          <Button className="min-h-12 w-full rounded-2xl sm:w-auto" disabled={aiBusy} onClick={onImprove}>
-            {aiBusy ? "Sto rielaborando..." : "Migliora con AI"}
-          </Button>
+          aiCredits && aiCredits.cost > 0 && aiCredits.balance < aiCredits.cost ? (
+            aiCredits.buyUrl ? (
+              <a className="inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-slate-950 px-5 text-sm font-bold text-white transition hover:bg-slate-800 sm:w-auto" data-testid="buy-credits" href={aiCredits.buyUrl} rel="noopener" target="_blank">
+                Acquista crediti
+              </a>
+            ) : null
+          ) : (
+            <Button className="min-h-12 w-full rounded-2xl sm:w-auto" disabled={aiBusy} onClick={onImprove}>
+              {aiBusy ? "Sto rielaborando..." : "Migliora con AI"}
+            </Button>
+          )
         ) : null}
       </div>
 
