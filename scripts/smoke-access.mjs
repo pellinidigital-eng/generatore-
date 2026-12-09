@@ -1,10 +1,36 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { spawn } from "node:child_process";
+import { createServer } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const port = 32147;
 const base = `http://127.0.0.1:${port}`;
+const wpPort = 32148;
+
+// WordPress simulato: mai chiamare la produzione dagli smoke test.
+const usedTickets = new Set();
+const grants = new Set();
+let wpDown = false;
+const wp = createServer((req, res) => {
+  let raw = "";
+  req.on("data", (chunk) => { raw += chunk; });
+  req.on("end", () => {
+    const send = (status, body = {}) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
+    if (wpDown) return send(503);
+    const body = JSON.parse(raw || "{}");
+    if (body.action === "redeem") {
+      if (usedTickets.has(body.token)) return send(403);
+      usedTickets.add(body.token);
+      const grant = `${grants.size}`.padStart(64, "c");
+      grants.add(grant);
+      return send(200, { grant });
+    }
+    if (body.action === "check") return grants.has(body.grant) ? send(200, { valid: true }) : send(403);
+    return send(400);
+  });
+});
+await new Promise((resolve) => wp.listen(wpPort, "127.0.0.1", resolve));
 const secret = "local-smoke-test-only-not-a-production-secret";
 const toolId = "social-content-generator";
 const productId = 999; // Test fixture ONLY; no WordPress product created.
@@ -17,6 +43,7 @@ const env = {
   PELLINIDIGITAL_TOKEN_ISSUER: "https://pellinidigital.it",
   PELLINIDIGITAL_TOOL_ID: toolId,
   PELLINIDIGITAL_EDD_PRODUCT_ID: String(productId),
+  PELLINIDIGITAL_COMMERCE_ORIGIN: `http://127.0.0.1:${wpPort}`,
   SOCIAL_PRO_ENABLE_OPENAI_API: "false",
   OPENAI_API_KEY: ""
 };
@@ -80,7 +107,8 @@ try {
   const invalid = await request("/access?token=invalid");
   assert.equal(invalid.status, 303, "Invalid token must be rejected");
 
-  const login = await request(`/access?token=${encodeURIComponent(makeToken())}`);
+  const loginToken = makeToken();
+  const login = await request(`/access?token=${encodeURIComponent(loginToken)}`);
   assert.equal(login.status, 303, "Valid signed token must create a session");
   const setCookie = login.headers.get("set-cookie") || "";
   assert.match(setCookie, /pd_social_tool_session=/);
@@ -97,10 +125,23 @@ try {
   });
   assert.equal(protectedApi.status, 404, "Dormant OpenAI API must be disabled by default");
 
-  console.log("Social PRO HTTP smoke PASS: guest root/API blocked, invalid tokens rejected, signed session works, OpenAI route disabled.");
+  const replay = await request(`/access?token=${encodeURIComponent(loginToken)}`);
+  assert.match(replay.headers.get("location") || "", /\/access-denied/, "Replayed ticket must be rejected");
+  assert.ok(!(replay.headers.get("set-cookie") || "").includes("pd_social_tool_session"), "Replay must not set a session");
+
+  grants.clear();
+  const afterRefund = await request("/", { headers: { cookie } });
+  assert.equal(afterRefund.status, 307, "Revoked grant must close the session");
+
+  wpDown = true;
+  const outage = await request("/", { headers: { cookie } });
+  assert.equal(outage.status, 503, "Commerce outage must fail closed with 503");
+
+  console.log("Social PRO HTTP smoke PASS: guest blocked, invalid/replayed tickets rejected, session works, refund revokes access, outage fails closed, OpenAI route disabled.");
 } catch (error) {
   console.error(logs.slice(-5000));
   throw error;
 } finally {
   server.kill("SIGTERM");
+  wp.close();
 }

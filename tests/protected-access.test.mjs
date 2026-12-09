@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import {
   ACCESS_COOKIE_NAME,
   SESSION_TTL_SECONDS,
+  consumeAllowance,
   createSessionCookieValue,
   verifySessionCookie,
   verifyWordPressAccessToken
@@ -84,16 +85,131 @@ test("fail closed without complete configuration or with invalid EDD ID", async 
   configure();
 });
 
-test("session cookie is signed and rejects tampering, expired and wrong-tool sessions", async () => {
+// WordPress simulato: ticket monouso, grant revocabile, outage controllabile.
+function mockWordPress() {
+  const state = { used: new Set(), grants: new Map(), down: false, calls: [] };
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    state.calls.push(body.action);
+    if (state.down) return new Response("{}", { status: 503 });
+    if (body.action === "redeem") {
+      if (state.used.has(body.token)) return new Response("{}", { status: 403 });
+      state.used.add(body.token);
+      const grant = "a".repeat(63) + String(state.grants.size);
+      state.grants.set(grant, true);
+      return Response.json({ grant });
+    }
+    if (body.action === "limit") {
+      if (!state.grants.get(body.grant)) return new Response("{}", { status: 403 });
+      state.hits = (state.hits || 0) + 1;
+      if (state.hits > body.limit) return new Response("{}", { status: 429, headers: { "Retry-After": "42" } });
+      return Response.json({ valid: true, allowed: true });
+    }
+    if (body.action === "check") {
+      return state.grants.get(body.grant) ? Response.json({ valid: true }) : new Response("{}", { status: 403 });
+    }
+    return new Response("{}", { status: 400 });
+  };
+  state.restore = () => { globalThis.fetch = original; };
+  return state;
+}
+
+test("session cookie is signed, carries a server-side grant and rejects tampering and wrong-tool sessions", async () => {
   configure();
-  const verified = await verifyWordPressAccessToken(token(claims()));
-  assert.equal(verified.ok, true);
-  if (!verified.ok) return;
-  const cookie = await createSessionCookieValue(verified.value);
-  assert.equal((await verifySessionCookie(cookie)).ok, true);
+  const wp = mockWordPress();
+  try {
+    const raw = token(claims());
+    const verified = await verifyWordPressAccessToken(raw);
+    assert.equal(verified.ok, true);
+    if (!verified.ok) return;
+    const session = await createSessionCookieValue(verified.value, raw);
+    assert.equal(session.state, "ok");
+    const cookie = session.value;
+    assert.equal((await verifySessionCookie(cookie)).ok, true);
+    const now = Math.floor(Date.now() / 1000);
+    const payload = { sub: "test", tool_id: toolId, iat: now, exp: now + SESSION_TTL_SECONDS + 3600 };
+    assert.equal((await verifySessionCookie(token(payload))).ok, false);
+    assert.equal((await verifySessionCookie(token({ ...payload, tool_id: "ugc-script-generator", exp: now + 3600 }))).ok, false);
+    assert.equal((await verifySessionCookie(cookie + "tamper")).ok, false);
+  } finally { wp.restore(); }
+});
+
+test("the WordPress ticket cannot be replayed", async () => {
+  configure();
+  const wp = mockWordPress();
+  try {
+    const raw = token(claims());
+    const verified = await verifyWordPressAccessToken(raw);
+    assert.equal(verified.ok, true);
+    if (!verified.ok) return;
+    assert.equal((await createSessionCookieValue(verified.value, raw)).state, "ok");
+    assert.equal((await createSessionCookieValue(verified.value, raw)).state, "denied");
+  } finally { wp.restore(); }
+});
+
+test("a revoked grant (refund) closes the session on the next request", async () => {
+  configure();
+  const wp = mockWordPress();
+  try {
+    const raw = token(claims());
+    const verified = await verifyWordPressAccessToken(raw);
+    if (!verified.ok) return assert.fail("token should verify");
+    const session = await createSessionCookieValue(verified.value, raw);
+    assert.equal((await verifySessionCookie(session.value)).ok, true);
+    wp.grants.clear();
+    const after = await verifySessionCookie(session.value);
+    assert.equal(after.ok, false);
+    assert.equal(after.reason, "grant_revoked");
+  } finally { wp.restore(); }
+});
+
+test("commerce outage fails closed and is distinguishable from a denial", async () => {
+  configure();
+  const wp = mockWordPress();
+  try {
+    const raw = token(claims());
+    const verified = await verifyWordPressAccessToken(raw);
+    if (!verified.ok) return assert.fail("token should verify");
+    const session = await createSessionCookieValue(verified.value, raw);
+    wp.down = true;
+    const during = await verifySessionCookie(session.value);
+    assert.equal(during.ok, false);
+    assert.equal(during.reason, "grant_unavailable");
+    const second = token(claims({ jti: "other" }));
+    const v2 = await verifyWordPressAccessToken(second);
+    if (v2.ok) assert.equal((await createSessionCookieValue(v2.value, second)).state, "unavailable");
+  } finally { wp.restore(); }
+});
+
+test("legacy stateless cookies without a grant are rejected", async () => {
+  configure();
   const now = Math.floor(Date.now() / 1000);
-  const payload = { sub: "test", tool_id: toolId, iat: now, exp: now + SESSION_TTL_SECONDS + 3600 };
-  assert.equal((await verifySessionCookie(token(payload))).ok, false);
-  assert.equal((await verifySessionCookie(token({ ...payload, tool_id: "ugc-script-generator", exp: now + 3600 }))).ok, false);
-  assert.equal((await verifySessionCookie(cookie + "tamper")).ok, false);
+  const legacy = token({ sub: "x", tool_id: toolId, iat: now, exp: now + 3600 });
+  const result = await verifySessionCookie(legacy);
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "legacy_session");
+});
+
+test("shared allowance: counted by WordPress, limited with Retry-After, fail-closed on outage or revoked grant", async () => {
+  configure();
+  const wp = mockWordPress();
+  try {
+    const raw = token(claims());
+    const verified = await verifyWordPressAccessToken(raw);
+    if (!verified.ok) return assert.fail("token should verify");
+    const session = await createSessionCookieValue(verified.value, raw);
+    assert.equal((await consumeAllowance(session.value, "generate", 2, 60)).state, "ok");
+    assert.equal((await consumeAllowance(session.value, "generate", 2, 60)).state, "ok");
+    const limited = await consumeAllowance(session.value, "generate", 2, 60);
+    assert.equal(limited.state, "limited");
+    assert.equal(limited.retryAfter, 42);
+    assert.equal((await consumeAllowance(session.value + "x", "generate", 2, 60)).state, "denied");
+    assert.equal((await consumeAllowance("", "generate", 2, 60)).state, "denied");
+    wp.down = true;
+    assert.equal((await consumeAllowance(session.value, "generate", 2, 60)).state, "unavailable");
+    wp.down = false;
+    wp.grants.clear();
+    assert.equal((await consumeAllowance(session.value, "generate", 2, 60)).state, "denied");
+  } finally { wp.restore(); }
 });
