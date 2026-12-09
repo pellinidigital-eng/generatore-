@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { zodTextFormat } from "openai/helpers/zod";
+import { ACCESS_COOKIE_NAME, consumeAllowance } from "@/lib/protected-access";
 import { checkRateLimit, clientKey } from "@/lib/rate-limit";
 import { getOpenAIClient, getTextModel } from "@/lib/openai";
 import { buildSocialContentUserPrompt, SOCIAL_CONTENT_SYSTEM_PROMPT } from "@/lib/prompts";
@@ -24,6 +25,15 @@ export async function POST(request: Request) {
       { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds), "Cache-Control": "no-store" } }
     );
   }
+
+  // Limite persistente e condiviso (WordPress), per cliente. Fail-closed se non raggiungibile.
+  const cookie = request.headers.get("cookie")?.split(/;\s*/).find((part) => part.startsWith(`${ACCESS_COOKIE_NAME}=`))?.slice(ACCESS_COOKIE_NAME.length + 1) ?? "";
+  const allowance = await consumeAllowance(cookie, "generate", RATE_LIMIT, 60);
+  if (allowance.state === "limited") {
+    return NextResponse.json({ error: "Troppe richieste. Riprova tra poco." }, { status: 429, headers: { "Retry-After": String(allowance.retryAfter), "Cache-Control": "no-store" } });
+  }
+  if (allowance.state === "denied") return NextResponse.json({ error: "Accesso non valido." }, { status: 401, headers: { "Cache-Control": "no-store" } });
+  if (allowance.state === "unavailable") return NextResponse.json({ error: "Servizio temporaneamente non disponibile." }, { status: 503, headers: { "Retry-After": "15", "Cache-Control": "no-store" } });
 
   const declaredLength = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {

@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import {
   ACCESS_COOKIE_NAME,
   SESSION_TTL_SECONDS,
+  consumeAllowance,
   createSessionCookieValue,
   verifySessionCookie,
   verifyWordPressAccessToken
@@ -99,6 +100,12 @@ function mockWordPress() {
       state.grants.set(grant, true);
       return Response.json({ grant });
     }
+    if (body.action === "limit") {
+      if (!state.grants.get(body.grant)) return new Response("{}", { status: 403 });
+      state.hits = (state.hits || 0) + 1;
+      if (state.hits > body.limit) return new Response("{}", { status: 429, headers: { "Retry-After": "42" } });
+      return Response.json({ valid: true, allowed: true });
+    }
     if (body.action === "check") {
       return state.grants.get(body.grant) ? Response.json({ valid: true }) : new Response("{}", { status: 403 });
     }
@@ -182,4 +189,27 @@ test("legacy stateless cookies without a grant are rejected", async () => {
   const result = await verifySessionCookie(legacy);
   assert.equal(result.ok, false);
   assert.equal(result.reason, "legacy_session");
+});
+
+test("shared allowance: counted by WordPress, limited with Retry-After, fail-closed on outage or revoked grant", async () => {
+  configure();
+  const wp = mockWordPress();
+  try {
+    const raw = token(claims());
+    const verified = await verifyWordPressAccessToken(raw);
+    if (!verified.ok) return assert.fail("token should verify");
+    const session = await createSessionCookieValue(verified.value, raw);
+    assert.equal((await consumeAllowance(session.value, "generate", 2, 60)).state, "ok");
+    assert.equal((await consumeAllowance(session.value, "generate", 2, 60)).state, "ok");
+    const limited = await consumeAllowance(session.value, "generate", 2, 60);
+    assert.equal(limited.state, "limited");
+    assert.equal(limited.retryAfter, 42);
+    assert.equal((await consumeAllowance(session.value + "x", "generate", 2, 60)).state, "denied");
+    assert.equal((await consumeAllowance("", "generate", 2, 60)).state, "denied");
+    wp.down = true;
+    assert.equal((await consumeAllowance(session.value, "generate", 2, 60)).state, "unavailable");
+    wp.down = false;
+    wp.grants.clear();
+    assert.equal((await consumeAllowance(session.value, "generate", 2, 60)).state, "denied");
+  } finally { wp.restore(); }
 });

@@ -266,8 +266,12 @@ async function requestCommerceGrant(payload: Record<string, string | number>) {
       signal: AbortSignal.timeout(3000)
     });
     if (response.status === 403) return { state: "denied" } as const;
+    if (response.status === 429) {
+      const retryAfter = Number(response.headers.get("retry-after"));
+      return { state: "limited", retryAfter: Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(Math.floor(retryAfter), 3600) : 60 } as const;
+    }
     if (!response.ok) return { state: "unavailable" } as const;
-    return { state: "ok", data: await response.json() as { grant?: unknown; valid?: unknown } } as const;
+    return { state: "ok", data: await response.json() as { grant?: unknown; valid?: unknown; allowed?: unknown } } as const;
   } catch {
     return { state: "unavailable" } as const;
   }
@@ -282,6 +286,7 @@ export async function createSessionCookieValue(access: VerifiedAccessToken, toke
 
   // Il ticket WordPress e monouso: viene consumato lato server e scambiato con un grant revocabile.
   const exchange = await requestCommerceGrant({ action: "redeem", token, expiresAt: access.expiresAt, tool: access.toolId });
+  if (exchange.state === "limited") return { state: "unavailable" } as const;
   if (exchange.state !== "ok") return exchange;
   const grant = exchange.data?.grant;
   if (typeof grant !== "string" || !commerceGrantPattern.test(grant)) {
@@ -357,11 +362,11 @@ export async function verifySessionCookie(cookieValue: string): Promise<AccessCh
 
   // Ogni richiesta ricontrolla il grant: un rimborso o una revoca chiudono l'accesso subito. Fail-closed.
   const currentGrant = await requestCommerceGrant({ action: "check", grant: payload.grant, tool: config.toolId });
-  if (currentGrant.state === "unavailable" || (currentGrant.state === "ok" && currentGrant.data?.valid !== true)) {
-    return { ok: false, reason: "grant_unavailable" };
-  }
   if (currentGrant.state === "denied") {
     return { ok: false, reason: "grant_revoked" };
+  }
+  if (currentGrant.state !== "ok" || currentGrant.data?.valid !== true) {
+    return { ok: false, reason: "grant_unavailable" };
   }
 
   return {
@@ -373,4 +378,33 @@ export async function verifySessionCookie(cookieValue: string): Promise<AccessCh
       expiresAt: payload.exp
     }
   };
+}
+
+export type AllowanceResult =
+  | { state: "ok" }
+  | { state: "limited"; retryAfter: number }
+  | { state: "denied" }
+  | { state: "unavailable" };
+
+/**
+ * Consuma una richiesta dal limite persistente tenuto da WordPress, per singolo cliente (grant).
+ * Il contatore e condiviso da tutte le istanze serverless e non richiede servizi a pagamento.
+ * Fail-closed: se WordPress non risponde, la richiesta costosa non parte.
+ */
+export async function consumeAllowance(cookieValue: string, bucket: string, limit: number, windowSeconds: number): Promise<AllowanceResult> {
+  const config = getAccessConfig();
+  if (!config) return { state: "unavailable" };
+
+  const parts = readJwtParts(cookieValue);
+  if (!parts || !validateHeader(parts.header, config.keyId)) return { state: "denied" };
+  if (!(await verifySignature(parts.signingInput, parts.signature, config.secret))) return { state: "denied" };
+
+  const payload = decodeJsonPart<SessionPayload>(parts.encodedPayload);
+  const now = Math.floor(Date.now() / 1000);
+  if (!payload || payload.tool_id !== config.toolId || typeof payload.exp !== "number" || payload.exp <= now) return { state: "denied" };
+  if (typeof payload.grant !== "string" || !commerceGrantPattern.test(payload.grant)) return { state: "denied" };
+
+  const result = await requestCommerceGrant({ action: "limit", grant: payload.grant, tool: config.toolId, bucket, limit, windowSeconds });
+  if (result.state === "ok") return result.data?.allowed === true ? { state: "ok" } : { state: "unavailable" };
+  return result;
 }
