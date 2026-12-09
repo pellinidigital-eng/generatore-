@@ -1,6 +1,6 @@
 "use client";
 
-import { type Dispatch, type FormEvent, type ReactNode, type SetStateAction, useMemo, useState } from "react";
+import { type Dispatch, type FormEvent, type ReactNode, type SetStateAction, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -80,6 +80,42 @@ export function SocialContentGenerator() {
     generation: 0
   });
 
+  const [aiAvailable, setAiAvailable] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [source, setSource] = useState<{ kind: "local" | "ai" | "fallback"; note: string }>({ kind: "local", note: "" });
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/ai/social", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => { if (alive && data?.enabled === true) setAiAvailable(true); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
+
+  async function handleImprove() {
+    if (!content || aiBusy) return;
+    setAiBusy(true);
+    try {
+      const response = await fetch("/api/ai/social", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, generation: Math.max(0, sessionMemory.generation - 1) })
+      });
+      const data = response.ok ? await response.json() : null;
+      if (data?.source === "ai" && data.content) {
+        setContent(data.content as GeneratedContent);
+        setSource({ kind: "ai", note: "Testi rielaborati con AI a partire dalla strategia del motore locale." });
+      } else {
+        setSource({ kind: "fallback", note: aiReasonMessage(data?.reason, response.status) });
+      }
+    } catch {
+      setSource({ kind: "fallback", note: aiReasonMessage(undefined, 0) });
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
   const canSubmit = Object.values(form).every((value) => value.trim().length > 0) && !isLoading;
   const inputSpecificity = Object.values(form).filter((value) => value.trim().split(/\s+/).length >= 4).length;
 
@@ -93,6 +129,7 @@ export function SocialContentGenerator() {
     window.setTimeout(() => {
       const generated = generateSocialContent(form, sessionMemory);
       setContent(generated);
+      setSource({ kind: "local", note: "" });
       setSessionMemory((current) => updateSessionMemory(current, generated));
       setIsLoading(false);
     }, 1400);
@@ -231,7 +268,7 @@ export function SocialContentGenerator() {
           </p>
         </section>
 
-        <OutputPanel content={content} copiedSection={copiedSection} isLoading={isLoading} onCopy={handleCopy} />
+        <OutputPanel aiAvailable={aiAvailable} aiBusy={aiBusy} content={content} copiedSection={copiedSection} isLoading={isLoading} onCopy={handleCopy} onImprove={handleImprove} source={source} />
       </div>
     </main>
   );
@@ -294,12 +331,37 @@ function Field({ label, onChange, placeholder, value }: { label: string; onChang
   );
 }
 
+function aiReasonMessage(reason: unknown, status: number) {
+  switch (reason) {
+    case "user_daily_calls":
+    case "user_daily_budget":
+      return "Hai raggiunto il limite giornaliero di rielaborazioni con AI. Il risultato mostrato è quello del motore locale.";
+    case "site_monthly_budget":
+      return "Le rielaborazioni con AI sono temporaneamente esaurite. Il risultato mostrato è quello del motore locale.";
+    case "quality_check_failed":
+    case "invalid_output":
+      return "La rielaborazione AI non ha superato i controlli di qualità. Il risultato mostrato è quello del motore locale.";
+    default:
+      return status === 429
+        ? "Troppe richieste ravvicinate. Riprova tra poco: il risultato mostrato è quello del motore locale."
+        : "La rielaborazione AI non è disponibile in questo momento. Il risultato mostrato è quello del motore locale.";
+  }
+}
+
 function OutputPanel({
+  aiAvailable,
+  aiBusy,
   content,
   copiedSection,
   isLoading,
-  onCopy
+  onCopy,
+  onImprove,
+  source
 }: {
+  aiAvailable: boolean;
+  aiBusy: boolean;
+  onImprove: () => void;
+  source: { kind: "local" | "ai" | "fallback"; note: string };
   content: GeneratedContent | null;
   copiedSection: string;
   isLoading: boolean;
@@ -335,11 +397,25 @@ function OutputPanel({
         </div>
       </div>
 
-      <ResultSection copied={copiedSection === "hooks"} meta={resultMeta.hooks} title="10 Hook specifici" onCopy={() => onCopy("hooks", copyText.hooks)}>
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="source-bar">
+        <div>
+          <p className="text-sm font-black text-slate-900" data-testid="source-label">
+            {source.kind === "ai" ? "Rielaborato con AI" : source.kind === "fallback" ? "Motore locale (ripiego)" : "Motore locale"}
+          </p>
+          {source.note ? <p className="mt-1 text-sm leading-6 text-slate-600">{source.note}</p> : null}
+        </div>
+        {aiAvailable && source.kind !== "ai" ? (
+          <Button className="min-h-12 w-full rounded-2xl sm:w-auto" disabled={aiBusy} onClick={onImprove}>
+            {aiBusy ? "Sto rielaborando..." : "Migliora con AI"}
+          </Button>
+        ) : null}
+      </div>
+
+      <ResultSection copied={copiedSection === "hooks"} meta={resultMeta.hooks} title={`${content.hooks.length} Hook specifici`} onCopy={() => onCopy("hooks", copyText.hooks)}>
         <NumberedList items={content.hooks} />
       </ResultSection>
 
-      <ResultSection copied={copiedSection === "captions"} meta={resultMeta.captions} title="5 Caption complete" onCopy={() => onCopy("captions", copyText.captions)}>
+      <ResultSection copied={copiedSection === "captions"} meta={resultMeta.captions} title={`${content.captions.length} Caption complete`} onCopy={() => onCopy("captions", copyText.captions)}>
         <div className="space-y-4">
           {content.captions.map((caption, index) => (
             <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" key={caption.title}>
