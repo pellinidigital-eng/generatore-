@@ -22,7 +22,9 @@ function toBrief(form: GeneratorForm): Brief {
 
 function fill(template: string, brief: Brief) {
   const map: Record<string, string> = { niche: brief.niche, offer: brief.offer, audience: brief.audience, problem: brief.problem, result: brief.result };
-  return upperFirst(template.replace(/\{(\w+)\}/g, (_, key: string) => map[key] ?? ""));
+  const filled = template.replace(/\{(\w+)\}/g, (_, key: string) => map[key] ?? "");
+  // "Oggi in menu: menu degustazione" -> "Oggi in menu: degustazione": niente parola ripetuta tra modello e brief.
+  return upperFirst(filled.replace(/(\p{L}{3,})(:?)\s+\1\s+/giu, "$1$2 "));
 }
 
 function rotate<T>(items: T[], by: number) {
