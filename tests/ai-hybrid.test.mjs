@@ -105,3 +105,18 @@ test("stima massima sotto il tetto WordPress e tipica sotto 1 centesimo di euro"
   assert.ok(Math.ceil((2800 * 250000 + 1800 * 2000000) / 1e6) < 10000);
   assert.ok(local.hooks.length > 0);
 });
+
+test("provider OpenAI: richiesta senza chiave nei log, modello gpt-5 con ragionamento minimo, errori senza corpo", async () => {
+  const { createOpenAiProvider } = await import("../lib/ai/providers.ts");
+  let sent;
+  const ok = createOpenAiProvider("chiave-di-prova", async (_url, init) => {
+    sent = { headers: init.headers, body: JSON.parse(init.body) };
+    return { ok: true, json: async () => ({ choices: [{ message: { content: "{}" } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }) };
+  });
+  const out = await ok.complete({ system: "s", user: "u", maxOutputTokens: 500, model: "gpt-5-mini" });
+  assert.deepEqual(out.usage, { inputTokens: 10, outputTokens: 5 });
+  assert.equal(sent.body.reasoning_effort, "minimal");
+  assert.equal(sent.body.max_completion_tokens, 500);
+  const bad = createOpenAiProvider("k", async () => ({ ok: false, status: 429, text: async () => "dati del cliente" }));
+  await assert.rejects(() => bad.complete({ system: "s", user: "u", maxOutputTokens: 1, model: "x" }), (e) => e.message === "openai_http_429");
+});
