@@ -145,3 +145,17 @@ test("errore 4xx del provider: nessun costo; 5xx/timeout: stima mantenuta; quali
   assert.equal(r.reason, "invalid_output");
   assert.equal(log3[1][2], "fallback_charged");
 });
+
+test("collaudo privato: il tetto applicativo ferma le chiamate prima che partano", async () => {
+  const { runTrial } = await import("../lib/ai/trial.ts");
+  let calls = 0;
+  const provider = createSimulatedProvider(() => { calls += 1; return goodAnswer(localOf()); }, { inputTokens: 2500, outputTokens: 2000 });
+  let est = 0;
+  await runSocialAi({ form, generation: 0, config: on, provider, budget: { async reserve(e) { est = e; return { ok: false, reason: "probe" }; }, async settle() {} } });
+  const mk = (name) => ({ name, local: () => "", render: () => "", run: (b, p) => runSocialAi({ form, generation: 0, config: on, provider: p, budget: b }) });
+  calls = 0;
+  const none = await runTrial({ cases: [mk("a"), mk("b")], provider, capMicro: est - 1, config: on });
+  assert.equal(calls, 0); assert.equal(none.stoppedByCap, 2); assert.equal(none.spentMicro, 0);
+  const one = await runTrial({ cases: [mk("a"), mk("b"), mk("c")], provider, capMicro: est + 1, config: on });
+  assert.equal(calls, 1); assert.ok(one.spentMicro <= est + 1); assert.ok(one.stoppedByCap >= 1);
+});
