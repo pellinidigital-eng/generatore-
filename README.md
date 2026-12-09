@@ -18,6 +18,12 @@ Variabili server necessarie **solo dopo conferma prodotto EDD e revisione della 
 - `PELLINIDIGITAL_TOOL_ID` — ID tool identico al claim.
 - `PELLINIDIGITAL_EDD_PRODUCT_ID` — ID numerico del prodotto **reale** da DB EDD; non inventarlo.
 
+- `PELLINIDIGITAL_COMMERCE_ORIGIN` — origine WordPress per il protocollo grant (default `https://www.pellinidigital.it`; solo https, o http su localhost per i test).
+
+**Ticket monouso e revoca (protocollo grant, compatibile con WordPress PR #40).** `/access` non crea più una sessione stateless: scambia il ticket con `POST /wp-json/pellinidigital/v1/tool-grant` (`action: redeem`). WordPress lo consuma una sola volta e restituisce un grant; il cookie lo contiene e ogni richiesta lo ricontrolla (`action: check`). Rimborso o revoca chiudono l'accesso subito; se WordPress non risponde il tool risponde 503 (fail-closed). I cookie emessi prima di questo protocollo vengono rifiutati e l'utente è rimandato a `/tool-access/<tool_id>/`. Richiede WordPress PR #40 in produzione prima del go-live.
+
+Il rate limit di `/api/generate-social` (8 richieste/minuto per client, body max 16 KB) è in memoria per istanza serverless: è un freno agli abusi, non un limite condiviso. Per un limite globale usare Vercel WAF/Firewall.
+
 Non impostare credenziali, prezzi o EDD ID di produzione durante la review. L'autenticazione blocca l'interfaccia web, **non rende segreto il codice di generazione inviato al browser**. Valutare questa limitazione prima della vendita.
 
 La route OpenAI opzionale richiede `SOCIAL_PRO_ENABLE_OPENAI_API=true`, `OPENAI_API_KEY` e facoltativamente `OPENAI_TEXT_MODEL`; non abilitarla senza una decisione esplicita sui costi.
@@ -28,12 +34,12 @@ La route OpenAI opzionale richiede `SOCIAL_PRO_ENABLE_OPENAI_API=true`, `OPENAI_
 npm install
 npm run lint
 npx tsc --noEmit
-node --experimental-strip-types --test tests/protected-access.test.mjs
+node --experimental-strip-types --test tests/*.test.mjs
 npm run build
 node scripts/smoke-access.mjs
 ```
 
-Lo smoke test usa ID EDD `999` e segreti **esclusivamente fittizi** nel processo di test. Non verifica l'integrazione WordPress reale.
+Lo smoke test usa ID EDD `999` e segreti **esclusivamente fittizi** nel processo di test. Usa un WordPress simulato in locale (ticket monouso, revoca, outage). Non verifica l'integrazione WordPress reale.
 
 ## SEO e accessibilità
 

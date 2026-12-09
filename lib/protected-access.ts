@@ -23,6 +23,7 @@ type TokenPayload = {
 };
 
 type SessionPayload = {
+  grant?: unknown;
   sub?: unknown;
   tool_id?: unknown;
   iat?: unknown;
@@ -225,11 +226,66 @@ export async function verifyWordPressAccessToken(token: string): Promise<AccessC
   };
 }
 
-export async function createSessionCookieValue(access: VerifiedAccessToken) {
+const commerceGrantPattern = /^[a-f0-9]{64}$/;
+
+function commerceOrigin() {
+  const origin = new URL(process.env.PELLINIDIGITAL_COMMERCE_ORIGIN || "https://www.pellinidigital.it");
+  const localHttp = origin.protocol === "http:" && ["localhost", "127.0.0.1"].includes(origin.hostname);
+  return (origin.protocol !== "https:" && !localHttp) || origin.username || origin.password ? null : origin;
+}
+
+export function commerceEntryUrl() {
+  const toolId = getAccessConfig()?.toolId;
+  if (!toolId || !/^[a-z0-9_-]{1,64}$/.test(toolId)) return null;
+  try {
+    const origin = commerceOrigin();
+    return origin ? new URL(`/tool-access/${toolId}/`, origin) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function toolAccessUnavailable() {
+  return Response.json({ error: "Verifica dell’acquisto temporaneamente indisponibile. Riprova tra poco." }, {
+    status: 503,
+    headers: { "Retry-After": "15", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" }
+  });
+}
+
+async function requestCommerceGrant(payload: Record<string, string | number>) {
+  try {
+    const origin = commerceOrigin();
+    if (!origin) return { state: "unavailable" } as const;
+    const endpoint = new URL("/wp-json/pellinidigital/v1/tool-grant", origin);
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(3000)
+    });
+    if (response.status === 403) return { state: "denied" } as const;
+    if (!response.ok) return { state: "unavailable" } as const;
+    return { state: "ok", data: await response.json() as { grant?: unknown; valid?: unknown } } as const;
+  } catch {
+    return { state: "unavailable" } as const;
+  }
+}
+
+export async function createSessionCookieValue(access: VerifiedAccessToken, token: string) {
   const config = getAccessConfig();
 
   if (!config || access.toolId !== config.toolId) {
-    return "";
+    return { state: "denied" } as const;
+  }
+
+  // Il ticket WordPress e monouso: viene consumato lato server e scambiato con un grant revocabile.
+  const exchange = await requestCommerceGrant({ action: "redeem", token, expiresAt: access.expiresAt, tool: access.toolId });
+  if (exchange.state !== "ok") return exchange;
+  const grant = exchange.data?.grant;
+  if (typeof grant !== "string" || !commerceGrantPattern.test(grant)) {
+    return { state: "unavailable" } as const;
   }
 
   const now = Math.floor(Date.now() / 1000);
@@ -241,6 +297,7 @@ export async function createSessionCookieValue(access: VerifiedAccessToken) {
   const payload = {
     sub: access.sub,
     tool_id: config.toolId,
+    grant,
     iat: now,
     exp: now + SESSION_TTL_SECONDS
   };
@@ -250,7 +307,7 @@ export async function createSessionCookieValue(access: VerifiedAccessToken) {
   const signingInput = `${encodedHeader}.${encodedPayload}`;
   const signature = await signInput(signingInput, config.secret);
 
-  return `${signingInput}.${base64urlEncode(signature)}`;
+  return { state: "ok", value: `${signingInput}.${base64urlEncode(signature)}` } as const;
 }
 
 export async function verifySessionCookie(cookieValue: string): Promise<AccessCheck> {
@@ -288,6 +345,23 @@ export async function verifySessionCookie(cookieValue: string): Promise<AccessCh
 
   if (payload.exp <= now || payload.iat > now + CLOCK_SKEW_SECONDS || payload.exp <= payload.iat || payload.exp - payload.iat > SESSION_TTL_SECONDS + CLOCK_SKEW_SECONDS) {
     return { ok: false, reason: "expired_or_implausible" };
+  }
+
+  // Cookie emessi prima del protocollo grant non danno accesso: serve un nuovo passaggio da WordPress.
+  if (payload.grant === undefined) {
+    return { ok: false, reason: "legacy_session" };
+  }
+  if (typeof payload.grant !== "string" || !commerceGrantPattern.test(payload.grant)) {
+    return { ok: false, reason: "invalid_claims" };
+  }
+
+  // Ogni richiesta ricontrolla il grant: un rimborso o una revoca chiudono l'accesso subito. Fail-closed.
+  const currentGrant = await requestCommerceGrant({ action: "check", grant: payload.grant, tool: config.toolId });
+  if (currentGrant.state === "unavailable" || (currentGrant.state === "ok" && currentGrant.data?.valid !== true)) {
+    return { ok: false, reason: "grant_unavailable" };
+  }
+  if (currentGrant.state === "denied") {
+    return { ok: false, reason: "grant_revoked" };
   }
 
   return {

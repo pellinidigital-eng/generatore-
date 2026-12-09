@@ -22,7 +22,7 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
       - name: Auth token tests
-        run: node --experimental-strip-types --test tests/protected-access.test.mjs
+        run: node --experimental-strip-types --test tests/*.test.mjs
       - name: Build
         run: npm run build
       - name: HTTP access smoke test
