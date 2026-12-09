@@ -26,10 +26,10 @@ export const socialPlaybooks: SocialPlaybook[] = [
     label: "Ristorazione e food",
     match: /ristorant|bistrot|trattoria|pizzeria|osteria|\bbar\b|pasticcer|gastronom|catering|aperitiv|menu|menù|food|panific|gelater|cucina/i,
     pillars: [
-      { title: "Il piatto del giorno", shot: "il piatto ripreso dall'alto, poi un dettaglio ravvicinato", hook: "Cosa si mangia oggi da {niche}: {offer}.", idea: "Presenta un piatto reale del menu con ingredienti e momento ideale per ordinarlo." },
+      { title: "Il piatto del giorno", shot: "il piatto ripreso dall'alto, poi un dettaglio ravvicinato", hook: "Oggi in menu: {offer}.", idea: "Presenta un piatto reale del menu con ingredienti e momento ideale per ordinarlo." },
       { title: "Dietro le quinte", shot: "la preparazione in cucina, mani e ingredienti, audio ambientale", hook: "Cosa succede in cucina prima che {offer} arrivi al tavolo.", idea: "Mostra una fase di preparazione senza tagli, con una frase che spiega il metodo." },
       { title: "L'occasione", shot: "il tavolo apparecchiato e le persone a loro agio (con il loro consenso)", hook: "{audience}: dove ritrovarsi quando {problem}?", idea: "Racconta per quale occasione è adatto il locale (cena tra amici, pranzo di lavoro, festa)." },
-      { title: "Prenotare è semplice", shot: "lo schermo del telefono con il percorso reale di prenotazione", hook: "Come prenotare da {niche} in pochi passaggi.", idea: "Video passo-passo del modo reale di prenotare, con orari e contatti." },
+      { title: "Prenotare è semplice", shot: "lo schermo del telefono con il percorso reale di prenotazione", hook: "Come prenotare {offer} in pochi passaggi.", idea: "Video passo-passo del modo reale di prenotare, con orari e contatti." },
       { title: "Ingredienti e metodo", shot: "materie prime e fornitori reali, etichette visibili", hook: "Da dove arriva quello che trovi in {offer}.", idea: "Racconta una materia prima e perché la usi, solo se verificabile." }
     ],
     captionOpeners: ["Ogni piatto ha un momento giusto.", "Un buon posto si capisce da come ti fa sentire a tavola.", "Prima di scegliere dove andare, guarda cosa c'è dietro."],
@@ -42,9 +42,9 @@ export const socialPlaybooks: SocialPlaybook[] = [
     match: /estetic|parrucch|hair|salone|barber|nail|unghie|massagg|\bspa\b|beauty|trucco|makeup|tatuagg|centro benessere|skincare/i,
     pillars: [
       { title: "Il trattamento spiegato", shot: "le mani e gli strumenti durante il trattamento, senza mostrare volti non autorizzati", hook: "Come funziona {offer}, passo per passo.", idea: "Spiega durata, fasi e cosa viene valutato prima del trattamento." },
-      { title: "La prima visita", shot: "accoglienza, colloquio e consulenza iniziale", hook: "{audience}: cosa succede alla prima visita da {niche}.", idea: "Racconta come si svolge il primo incontro e quali domande si fanno." },
+      { title: "La prima visita", shot: "accoglienza, colloquio e consulenza iniziale", hook: "{audience}: cosa succede alla prima visita.", idea: "Racconta come si svolge il primo incontro e quali domande si fanno." },
       { title: "Il problema quotidiano", shot: "una scena realistica legata al fastidio, senza esagerazioni", hook: "{problem}? Capita più spesso di quanto si pensi.", idea: "Parla del fastidio con empatia e indica quando conviene chiedere un parere al professionista." },
-      { title: "Igiene e professionalità", shot: "ambiente e strumenti sanificati, qualifiche reali esposte", hook: "Cosa controlliamo prima di ogni appuntamento da {niche}.", idea: "Mostra le pratiche reali di igiene e le qualifiche possedute." },
+      { title: "Igiene e professionalità", shot: "ambiente e strumenti sanificati, qualifiche reali esposte", hook: "Cosa controlliamo prima di ogni appuntamento.", idea: "Mostra le pratiche reali di igiene e le qualifiche possedute." },
       { title: "Domande frequenti", shot: "il professionista che risponde a camera", hook: "La domanda che ci fanno di più su {offer}.", idea: "Rispondi a una domanda reale ricevuta dai clienti." }
     ],
     captionOpeners: ["Prendersi cura di sé parte da un'informazione chiara.", "Ogni persona è diversa: per questo si parte da un colloquio.", "Prima del trattamento, si ascolta."],
@@ -60,7 +60,7 @@ export const socialPlaybooks: SocialPlaybook[] = [
       { title: "Esecuzione corretta", shot: "l'istruttore che mostra un esercizio e corregge l'errore più comune", hook: "L'errore più comune in {offer} (e come evitarlo).", idea: "Un esercizio, un errore, una correzione, ripresa in tempo reale." },
       { title: "Perché si molla", shot: "una giornata tipo di {audience}", hook: "{audience}: {problem}? Succede a molti.", idea: "Parla dell'ostacolo principale con empatia e di come lo affronta il percorso." },
       { title: "Il gruppo", shot: "persone che si allenano insieme, con consenso", hook: "Allenarsi con altri cambia il modo di restare costanti.", idea: "Mostra l'ambiente e il clima del gruppo senza esporre chi non vuole." },
-      { title: "Orari e iscrizione", shot: "calendario reale dei corsi sullo schermo", hook: "Orari e come iniziare con {niche}.", idea: "Elenca orari reali e il percorso per provare o iscriversi." }
+      { title: "Orari e iscrizione", shot: "calendario reale dei corsi sullo schermo", hook: "Orari e come iniziare con {offer}.", idea: "Elenca orari reali e il percorso per provare o iscriversi." }
     ],
     captionOpeners: ["Iniziare è la parte più difficile, per questo si parte piano.", "Non serve essere già in forma per cominciare.", "Un buon percorso parte dal tuo livello."],
     mistakes: ["Mostrare corpi 'ideali' che scoraggiano chi inizia.", "Promettere perdita di peso o tempi precisi.", "Usare 'prima e dopo' drastici.", "Non dire come provare."],
@@ -72,10 +72,10 @@ export const socialPlaybooks: SocialPlaybook[] = [
     match: /immobil|agenzia immobiliare|appartament|affitt|compravendit|mutuo|\bville?\b|\bcase\b|\bcasa\b/i,
     pillars: [
       { title: "Visita guidata", shot: "walkthrough stanza per stanza con planimetria a schermo", hook: "Visita guidata: {offer}.", idea: "Video dell'immobile con zona, metratura e servizi reali." },
-      { title: "Il quartiere", shot: "strade, servizi e collegamenti reali della zona", hook: "Com'è vivere nella zona di {niche}.", idea: "Racconta servizi e distanze verificabili." },
+      { title: "Il quartiere", shot: "strade, servizi e collegamenti reali della zona", hook: "Com'è vivere nella zona: {offer}.", idea: "Racconta servizi e distanze verificabili." },
       { title: "Cosa controllare", shot: "l'agente che indica documenti e punti da verificare", hook: "{audience}: cosa controllare prima di decidere.", idea: "Checklist reale: documenti, classe energetica, spese." },
-      { title: "Valutare il proprio immobile", shot: "il metodo di valutazione spiegato con esempio anonimo", hook: "Come valutiamo un immobile con {niche}.", idea: "Spiega i criteri usati per stimare il valore." },
-      { title: "Il percorso", shot: "le fasi dalla prima chiamata al rogito, in schema semplice", hook: "{problem}? Ecco i passaggi con {niche}.", idea: "Mostra le fasi e i tempi indicativi veri." }
+      { title: "Valutare il proprio immobile", shot: "il metodo di valutazione spiegato con esempio anonimo", hook: "Come valutiamo un immobile: il nostro metodo.", idea: "Spiega i criteri usati per stimare il valore." },
+      { title: "Il percorso", shot: "le fasi dalla prima chiamata al rogito, in schema semplice", hook: "{problem}? Ecco i passaggi.", idea: "Mostra le fasi e i tempi indicativi veri." }
     ],
     captionOpeners: ["Decidere su una casa richiede informazioni complete.", "Una buona scelta parte dai dati, non dalle promesse.", "Prima della visita, qualche domanda utile."],
     mistakes: ["Pubblicare immobili già venduti.", "Omettere prezzo, classe energetica o dati obbligatori.", "Usare foto che non rappresentano lo stato reale.", "Non indicare il nominativo dell'agente."],
@@ -116,8 +116,8 @@ export const socialPlaybooks: SocialPlaybook[] = [
     label: "Consulenza e servizi professionali",
     match: /consulen|commercialista|avvocat|\bstudio\b|architett|geometra|assicura|agenzia|marketing|web agency|sito web|fotograf|videomaker|traduzion|partita iva|fiscal/i,
     pillars: [
-      { title: "Il primo incontro", shot: "il professionista che spiega come si svolge il primo contatto", hook: "Come funziona il primo incontro con {niche}.", idea: "Racconta durata, cosa serve portare e cosa si ottiene." },
-      { title: "L'errore più comune", shot: "schermata o documento d'esempio anonimizzato", hook: "{audience}: l'errore più comune su {problem}.", idea: "Un errore tipico, perché succede e come evitarlo." },
+      { title: "Il primo incontro", shot: "il professionista che spiega come si svolge il primo contatto", hook: "Come funziona il primo incontro.", idea: "Racconta durata, cosa serve portare e cosa si ottiene." },
+      { title: "L'errore più comune", shot: "schermata o documento d'esempio anonimizzato", hook: "{audience}: l'errore più comune quando «{problem}».", idea: "Un errore tipico, perché succede e come evitarlo." },
       { title: "Il processo", shot: "schema semplice del servizio in 3-4 fasi", hook: "Come lavoriamo: {offer} in fasi chiare.", idea: "Descrivi fasi e tempi realistici." },
       { title: "Domande frequenti", shot: "il professionista a camera", hook: "La domanda che ci fanno più spesso su {offer}.", idea: "Risposta breve e verificabile." },
       { title: "Competenza", shot: "qualifiche e iscrizioni reali", hook: "Perché ci occupiamo di {audience}.", idea: "Percorso e casi trattati, senza dati sensibili." }
@@ -146,11 +146,11 @@ export const socialPlaybooks: SocialPlaybook[] = [
     label: "Turismo e ospitalità",
     match: /hotel|b&b|bed and breakfast|agriturism|affittacamere|struttura ricettiva|vacanz|viaggi|escursion|\btour\b|campeggio|resort|guida turistica/i,
     pillars: [
-      { title: "Una giornata da noi", shot: "colazione, spazi e attività reali in ordine cronologico", hook: "Una giornata da {niche}.", idea: "Racconta una giornata tipo con orari e attività reali." },
+      { title: "Una giornata da noi", shot: "colazione, spazi e attività reali in ordine cronologico", hook: "Una giornata da noi.", idea: "Racconta una giornata tipo con orari e attività reali." },
       { title: "La camera e la vista", shot: "video continuo dall'ingresso alla camera, senza grandangoli esasperati", hook: "Com'è davvero {offer}.", idea: "Tour senza tagli di camere e spazi." },
-      { title: "Cosa fare nei dintorni", shot: "luoghi reali con distanze verificate", hook: "{audience}: cosa fare a pochi minuti da {niche}.", idea: "Elenca luoghi e distanze verificabili." },
-      { title: "Prenotare senza ansia", shot: "pagina di prenotazione e politica di cancellazione reali", hook: "Come prenotare da {niche} e cosa succede se cambi idea.", idea: "Spiega prenotazione e cancellazione reali." },
-      { title: "Come arrivare", shot: "percorso reale con indicazioni", hook: "Come arrivare a {niche}.", idea: "Indicazioni e tempi reali." }
+      { title: "Cosa fare nei dintorni", shot: "luoghi reali con distanze verificate", hook: "{audience}: cosa fare a pochi minuti da noi.", idea: "Elenca luoghi e distanze verificabili." },
+      { title: "Prenotare senza ansia", shot: "pagina di prenotazione e politica di cancellazione reali", hook: "Come prenotare e cosa succede se cambi idea.", idea: "Spiega prenotazione e cancellazione reali." },
+      { title: "Come arrivare", shot: "percorso reale con indicazioni", hook: "Come arrivare da noi.", idea: "Indicazioni e tempi reali." }
     ],
     captionOpeners: ["Un buon soggiorno si decide dai dettagli.", "Prima di prenotare, guarda com'è davvero.", "Il posto giusto si riconosce subito."],
     mistakes: ["Foto di stock che non rappresentano la struttura.", "Prezzi senza tasse e costi extra.", "Non indicare la cancellazione.", "Distanze non verificate."],
@@ -165,7 +165,7 @@ export const socialPlaybooks: SocialPlaybook[] = [
       { title: "Il preventivo", shot: "un esempio di preventivo anonimizzato", hook: "Come arriviamo al prezzo di {offer}.", idea: "Spiega le voci del preventivo." },
       { title: "I segnali da non ignorare", shot: "il titolare che indica il componente", hook: "{audience}: {problem}? Ecco cosa può indicare.", idea: "Segnali comuni e quando portare il veicolo." },
       { title: "I tempi", shot: "calendario reale e tempi tipici", hook: "Quanto ci mette {offer}.", idea: "Tempi realistici per interventi tipici." },
-      { title: "Dentro l'officina", shot: "tour dell'officina e della squadra", hook: "Dove viene seguito il tuo veicolo da {niche}.", idea: "Mostra spazi, strumenti, persone." }
+      { title: "Dentro l'officina", shot: "tour dell'officina e della squadra", hook: "Dove viene seguito il tuo veicolo.", idea: "Mostra spazi, strumenti, persone." }
     ],
     captionOpeners: ["Un preventivo chiaro vale più di mille promesse.", "Meglio prevenire che rincorrere.", "Sapere cosa si fa, e perché."],
     mistakes: ["Promettere prezzi imbattibili senza confronto.", "Non spiegare gli interventi.", "Non indicare i tempi.", "Foto non reali."],
@@ -179,8 +179,8 @@ export const socialPlaybooks: SocialPlaybook[] = [
       { title: "Dietro le quinte", shot: "l'allestimento reale in corso", hook: "Come prepariamo {offer}.", idea: "Time-lapse di un allestimento reale." },
       { title: "La data", shot: "calendario disponibilità sullo schermo", hook: "{audience}: la tua data è libera?", idea: "Spiega come verificare la disponibilità." },
       { title: "Il processo", shot: "schema dalla prima richiesta al giorno dell'evento", hook: "Come organizziamo {offer}, dalla richiesta al giorno.", idea: "Le fasi con tempi indicativi." },
-      { title: "Un evento raccontato", shot: "foto e video reali (con liberatoria)", hook: "Un evento di {niche}, in breve.", idea: "Racconto di un evento reale." },
-      { title: "Cosa serve per iniziare", shot: "il referente a camera", hook: "{problem}? Parti da qui con {niche}.", idea: "Elenco di cosa preparare per il primo contatto." }
+      { title: "Un evento raccontato", shot: "foto e video reali (con liberatoria)", hook: "Un nostro evento, in breve.", idea: "Racconto di un evento reale." },
+      { title: "Cosa serve per iniziare", shot: "il referente a camera", hook: "{problem}? Parti da qui con {offer}.", idea: "Elenco di cosa preparare per il primo contatto." }
     ],
     captionOpeners: ["Un evento riuscito si prepara con calma.", "I dettagli fanno il giorno.", "Prima la data, poi tutto il resto."],
     mistakes: ["Usare foto di eventi non propri.", "Non indicare una fascia di prezzo di partenza.", "Dimenticare le liberatorie.", "Non dire come verificare la data."],
@@ -195,7 +195,7 @@ export const genericPlaybook: SocialPlaybook = {
   pillars: [
     { title: "Il problema", shot: "una scena reale di {audience} che vive il problema", hook: "{audience}: {problem}?", idea: "Racconta il problema con parole del cliente." },
     { title: "La soluzione", shot: "{offer} in uso, ripreso da vicino", hook: "Come {offer} aiuta a {result}.", idea: "Mostra {offer} in un caso reale." },
-    { title: "Dietro le quinte", shot: "il lavoro di {niche} in corso, senza tagli", hook: "Come lavora {niche}.", idea: "Mostra un passaggio reale del lavoro." },
+    { title: "Dietro le quinte", shot: "il lavoro di {niche} in corso, senza tagli", hook: "Come lavoriamo.", idea: "Mostra un passaggio reale del lavoro." },
     { title: "Domande frequenti", shot: "chi gestisce {niche} che risponde a camera", hook: "La domanda che ci fanno di più su {offer}.", idea: "Rispondi a un dubbio reale." },
     { title: "Come iniziare", shot: "il primo passo reale, mostrato a schermo", hook: "Come iniziare con {offer}.", idea: "Spiega il primo passo concreto." }
   ],

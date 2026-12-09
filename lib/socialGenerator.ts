@@ -39,13 +39,13 @@ function fitHook(hook: string, platform: Platform) {
   return firstSentence.length <= hookLimit[platform] ? firstSentence : `${hook.slice(0, hookLimit[platform] - 1).trimEnd()}…`;
 }
 
-const toneLead: Record<GeneratorForm["tone"], string> = {
-  diretto: "Dritto al punto:",
-  educativo: "Cosa c'è da sapere:",
-  persuasivo: "Ecco perché vale la pena guardare:",
-  amichevole: "Ti racconto una cosa:",
-  professionale: "In sintesi:",
-  motivazionale: "Un passo alla volta:"
+const toneClose: Record<GeneratorForm["tone"], string> = {
+  diretto: "",
+  educativo: "Salvalo per riguardarlo con calma.",
+  persuasivo: "Scegli con tutte le informazioni davanti.",
+  amichevole: "Ti aspettiamo.",
+  professionale: "Siamo a disposizione per ogni chiarimento.",
+  motivazionale: "Il primo passo è quello che conta."
 };
 
 const platformAsk: Record<Platform, string> = {
@@ -65,11 +65,11 @@ const linkPlace: Record<Platform, string> = {
 };
 
 const reelDuration: Record<Platform, string> = {
-  Instagram: "15–25 secondi",
-  TikTok: "20–30 secondi",
-  Facebook: "20–30 secondi",
-  "YouTube Shorts": "20–40 secondi",
-  LinkedIn: "30–45 secondi"
+  Instagram: "circa 30 secondi",
+  TikTok: "circa 30 secondi",
+  Facebook: "circa 30 secondi",
+  "YouTube Shorts": "circa 30 secondi",
+  LinkedIn: "circa 30 secondi"
 };
 
 function actionFor(playbook: SocialPlaybook, goal: Goal, brief: Brief) {
@@ -104,12 +104,17 @@ function buildHooks(playbook: SocialPlaybook, pillars: Pillar[], brief: Brief, f
 }
 
 function buildCaptions(playbook: SocialPlaybook, pillars: Pillar[], brief: Brief, form: GeneratorForm, action: string) {
+  // Testo pronto da pubblicare: nessuna istruzione per chi scrive, solo ciò che il cliente può dire al pubblico.
   return pillars.slice(0, 3).map((pillar, index) => {
     const opener = playbook.captionOpeners[index % playbook.captionOpeners.length];
-    const body = fill(pillar.idea, brief);
-    const context = `Pensato per ${brief.audience}: ${brief.offer}. Se ti riconosci in «${brief.problem}», parti da qui.`;
-    const closing = `${action}. ${platformAsk[form.platform]}`;
-    return { title: pillar.title, text: [opener, `${toneLead[form.tone]} ${lowerFirst(body)}`, context, closing].join("\n\n") };
+    const lines = [
+      opener,
+      `${upperFirst(pillar.title)}: ${brief.offer}, pensato per ${brief.audience}.`,
+      `Se ti riconosci in «${brief.problem}», parti da qui. L'obiettivo: «${brief.result}».`,
+      `${action}. ${platformAsk[form.platform]}`,
+      toneClose[form.tone]
+    ].filter(Boolean);
+    return { title: pillar.title, text: lines.join("\n\n") };
   });
 }
 
