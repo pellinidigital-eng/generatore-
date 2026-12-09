@@ -344,6 +344,8 @@ function parseCredits(value: unknown) {
 
 function aiReasonMessage(reason: unknown, status: number) {
   switch (reason) {
+    case "user_daily_failures":
+      return "Oggi alcune rielaborazioni non sono andate a buon fine e il limite giornaliero è stato raggiunto. Il risultato mostrato è quello del motore locale: riprova domani. I tuoi crediti non sono stati consumati.";
     case "no_credits":
       return "Hai esaurito i crediti per le rielaborazioni con AI. Il risultato mostrato è quello del motore locale, che resta sempre disponibile e gratuito.";
     case "in_progress":
